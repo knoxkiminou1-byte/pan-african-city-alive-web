@@ -1,0 +1,21 @@
+{
+  "name": "Pan African City Alive",
+  "short_name": "PACA Store",
+  "description": "Storefront build for Pan African City Alive.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f6ecd8",
+  "theme_color": "#b3241c",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
