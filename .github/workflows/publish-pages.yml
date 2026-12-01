@@ -1,0 +1,66 @@
+name: Build source app and deploy GitHub Pages
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/workflows/publish-pages.yml"]
+permissions:
+  contents: read
+concurrency:
+  group: github-pages
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      PAGES_BASE: /${{ github.event.repository.name }}/
+    steps:
+      - name: Checkout source application
+        uses: actions/checkout@v4
+        with:
+          repository: knoxkiminou1-byte/pan-african-city-alive-preview
+          ref: main
+          path: source
+          ssh-key: ${{ secrets.SOURCE_DEPLOY_KEY }}
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: source/package-lock.json
+      - name: Install dependencies
+        working-directory: source
+        run: npm ci || npm install
+      - name: Build application
+        working-directory: source
+        run: npm run build -- --base="$PAGES_BASE"
+      - name: Resolve output and add SPA fallback
+        run: |
+          OUT=""
+          for d in dist client/dist dist/public docs; do
+            if [ -f "source/$d/index.html" ]; then OUT="source/$d"; fi
+          done
+          test -n "$OUT" || { echo "No build output found"; ls source; exit 1; }
+          cp "$OUT/index.html" "$OUT/404.html"
+          touch "$OUT/.nojekyll"
+          echo "OUT=$OUT" >> "$GITHUB_ENV"
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ env.OUT }}
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
