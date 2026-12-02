@@ -64,3 +64,43 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+  build-cf:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout source application
+        uses: actions/checkout@v4
+        with:
+          repository: knoxkiminou1-byte/pan-african-city-alive-preview
+          ref: main
+          path: source
+          ssh-key: ${{ secrets.SOURCE_DEPLOY_KEY }}
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: source/package-lock.json
+      - name: Remove any stale committed build output
+        run: rm -rf source/dist source/client/dist source/dist/public source/docs
+      - name: Install dependencies (Cloudflare build)
+        working-directory: source
+        run: npm ci || npm install
+      - name: Build application for root (Cloudflare)
+        working-directory: source
+        run: npm run build -- --base=/
+      - name: Resolve output and publish to the cf branch
+        run: |
+          OUT=""
+          for d in dist client/dist dist/public docs; do
+            if [ -f "source/$d/index.html" ]; then OUT="source/$d"; fi
+          done
+          test -n "$OUT" || { echo "No build output found"; ls source; exit 1; }
+          cp "$OUT/index.html" "$OUT/404.html"
+          cd "$OUT"
+          git init -q && git checkout -q -b cf && git add -Af
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Cloudflare Pages root build (base=/)"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" cf:cf
